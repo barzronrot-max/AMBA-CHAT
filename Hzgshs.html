@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Amba Chat 😈</title>
+
+<style>
+body {
+  font-family: Arial;
+  margin:0;
+  background:#0f172a;
+  color:white;
+}
+
+.container {
+  padding:15px;
+}
+
+input, button {
+  width:100%;
+  padding:10px;
+  margin:5px 0;
+  border:none;
+  border-radius:5px;
+}
+
+button {
+  background:#22c55e;
+}
+
+/* CHAT LIST */
+.chatItem {
+  display:flex;
+  align-items:center;
+  padding:10px;
+  margin:5px 0;
+  border-radius:10px;
+  cursor:pointer;
+  background:#1e293b;
+}
+
+.avatar {
+  width:40px;
+  height:40px;
+  border-radius:50%;
+  background:#22c55e;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  margin-right:10px;
+  font-weight:bold;
+}
+
+.chatInfo {
+  flex:1;
+}
+
+.chatName {
+  font-weight:bold;
+}
+
+.chatLast {
+  font-size:12px;
+  opacity:0.7;
+}
+
+.chatTime {
+  font-size:11px;
+}
+
+/* CHAT BOX */
+#chatBox {
+  height:250px;
+  overflow:auto;
+  background:#1e293b;
+  padding:10px;
+  border-radius:10px;
+}
+
+.msg {
+  margin:5px;
+  padding:8px;
+  border-radius:5px;
+}
+
+.me {
+  background:#22c55e;
+}
+
+.other {
+  background:#64748b;
+}
+
+#addBtn {
+  position: fixed;
+  top:10px;
+  right:10px;
+  width:50px;
+  height:50px;
+  border-radius:50%;
+  font-size:20px;
+}
+</style>
+</head>
+
+<body>
+
+<!-- LOGIN -->
+<div class="container" id="login">
+  <h2>Login 😹</h2>
+  <input id="name" placeholder="nama unik">
+  <button onclick="login()">Masuk</button>
+</div>
+
+<!-- MENU -->
+<div class="container" id="menu" style="display:none;">
+  <h3>Chat 😈</h3>
+  <div id="chatList"></div>
+</div>
+
+<button id="addBtn" onclick="addFriend()">➕</button>
+
+<!-- CHAT -->
+<div class="container" id="chat" style="display:none;">
+  <h3 id="targetName"></h3>
+  <div id="chatBox"></div>
+
+  <input id="msg" placeholder="ketik pesan">
+  <button onclick="send()">Kirim</button>
+  <button onclick="back()">Kembali</button>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyBHFy-HlL-9rdFM5t6u_qVT8-EyOmKKnnY",
+  authDomain: "chat-amba.firebaseapp.com",
+  projectId: "chat-amba",
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+let user = "";
+let currentTarget = "";
+let chatRef = null;
+
+// LOGIN
+function login() {
+  user = document.getElementById("name").value.trim().toLowerCase();
+  if (!user) return alert("isi nama 😹");
+
+  localStorage.setItem("user", user);
+
+  db.ref("users/" + user).set({ name: user });
+
+  showMenu();
+}
+
+// MENU
+function showMenu() {
+  document.getElementById("login").style.display = "none";
+  document.getElementById("menu").style.display = "block";
+  loadUsers();
+}
+
+// LOAD CHAT LIST (WA STYLE)
+function loadUsers() {
+  db.ref("chats").on("value", snap => {
+    let list = document.getElementById("chatList");
+    list.innerHTML = "";
+
+    snap.forEach(room => {
+      let roomId = room.key;
+
+      if (!roomId.includes(user)) return;
+
+      let target = roomId.replace(user, "").replace("_", "");
+
+      let lastMsg = "";
+      let lastTime = "";
+
+      room.forEach(m => {
+        lastMsg = m.val().text;
+        lastTime = new Date().toLocaleTimeString();
+      });
+
+      let div = document.createElement("div");
+      div.className = "chatItem";
+
+      div.innerHTML = `
+        <div class="avatar">${target[0].toUpperCase()}</div>
+        <div class="chatInfo">
+          <div class="chatName">${target}</div>
+          <div class="chatLast">${lastMsg}</div>
+        </div>
+        <div class="chatTime">${lastTime}</div>
+      `;
+
+      div.onclick = () => openChat(target);
+
+      list.appendChild(div);
+    });
+  });
+}
+
+// ADD FRIEND
+function addFriend() {
+  let name = prompt("masukin nama temen 😹");
+  if (!name) return;
+
+  name = name.trim().toLowerCase();
+
+  db.ref("users/" + name).once("value").then(snap => {
+    if (snap.exists()) {
+      openChat(name);
+    } else {
+      alert("user gak ada 😹");
+    }
+  });
+}
+
+// ROOM
+function getRoom() {
+  return [user, currentTarget].sort().join("_");
+}
+
+// OPEN CHAT
+function openChat(target) {
+  currentTarget = target;
+
+  document.getElementById("menu").style.display = "none";
+  document.getElementById("chat").style.display = "block";
+  document.getElementById("targetName").innerText = "Chat: " + target;
+
+  loadChat();
+}
+
+// SEND
+function send() {
+  let msg = document.getElementById("msg").value;
+  if (!msg) return;
+
+  db.ref("chats/" + getRoom()).push({
+    from: user,
+    text: msg
+  });
+
+  document.getElementById("msg").value = "";
+}
+
+// LOAD CHAT
+function loadChat() {
+  let box = document.getElementById("chatBox");
+  box.innerHTML = "";
+
+  if (chatRef) chatRef.off();
+
+  chatRef = db.ref("chats/" + getRoom());
+
+  chatRef.on("child_added", data => {
+    let m = data.val();
+
+    let div = document.createElement("div");
+    div.className = "msg " + (m.from === user ? "me" : "other");
+    div.innerText = m.from + ": " + m.text;
+
+    box.appendChild(div);
+    box.scrollTop = box.scrollHeight;
+  });
+}
+
+// BACK
+function back() {
+  document.getElementById("chat").style.display = "none";
+  document.getElementById("menu").style.display = "block";
+}
+
+// AUTO LOGIN
+if (localStorage.getItem("user")) {
+  user = localStorage.getItem("user");
+
+  db.ref("users/" + user).once("value").then(snap => {
+    if (snap.exists()) {
+      showMenu();
+    } else {
+      localStorage.removeItem("user");
+    }
+  });
+}
+</script>
+
+</body>
+</html>
